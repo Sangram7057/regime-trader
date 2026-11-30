@@ -1,0 +1,107 @@
+# =============================================================================
+# regime-trader — Main configuration
+# All tunable parameters, grouped by section. Values below are defaults.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# broker: connection and universe settings
+# -----------------------------------------------------------------------------
+broker:
+  paper_trading: true            # if true, route orders to demo/paper account only
+  # Universe: drift-y assets only (metals/indices). FX majors dropped — the
+  # backtest showed the long-only strategy has no edge on rangebound FX.
+  symbols:                       # instrument universe to trade
+    - XAUUSD                     # Gold
+    - XAGUSD                     # Silver
+    - NAS100                     # Nasdaq 100
+    - SPX500                     # S&P 500
+    - GER30                      # DAX 30
+  timeframe: 1Day                # bar resolution used for signals
+
+# -----------------------------------------------------------------------------
+# hmm: Hidden Markov Model regime detection
+# -----------------------------------------------------------------------------
+hmm:
+  n_candidates: [3, 4, 5, 6, 7]  # candidate hidden-state counts to model-select over
+  n_init: 10                     # random restarts per fit (best likelihood wins)
+  covariance_type: full          # full | diag | tied | spherical
+  min_train_bars: 252            # minimum bars required before fitting (~1 trading year)
+  stability_bars: 3              # bars a regime must persist before it is accepted
+  flicker_window: 20             # lookback window for regime-flicker detection
+  flicker_threshold: 4           # max regime switches allowed within flicker_window
+  min_confidence: 0.55           # minimum posterior probability to act on a regime
+
+# -----------------------------------------------------------------------------
+# strategy: volatility-based allocation rules
+# -----------------------------------------------------------------------------
+strategy:
+  low_vol_allocation: 0.95           # target exposure in low-volatility regime
+  mid_vol_allocation_trend: 0.95     # mid-vol exposure when a trend is present
+  mid_vol_allocation_no_trend: 0.60  # mid-vol exposure with no clear trend
+  high_vol_allocation: 0.60          # target exposure in high-volatility regime
+  allow_short: true                  # enable SHORT selling
+  short_mode: mirror                 # mirror = short ANY downtrend (price<50EMA), all regimes
+  #                                    breakdown = short only turbulent-band downtrends
+  low_vol_leverage: 1.25             # leverage permitted in low-volatility regime
+  rebalance_threshold: 0.10          # min allocation drift before rebalancing
+  uncertainty_size_mult: 0.50        # size multiplier when regime confidence is low
+  target_portfolio_vol: 0.10         # managed-vol target (annualized) — Path A sizing
+  stop_atr_mult: 2.0                 # stop = this * ATR below entry (survive noise)
+  min_stop_pct: 0.02                 # FIXED 2% stop (min==max forces exactly 2%)
+  max_stop_pct: 0.02                 # FIXED 2% stop -> target 4% at 2:1, bigger lots
+  tp_r: 2.0                          # take-profit at 2x stop = 4% target (2:1 reward)
+
+# -----------------------------------------------------------------------------
+# risk: position sizing, leverage, and drawdown governors
+# -----------------------------------------------------------------------------
+risk:
+  max_risk_per_trade: 0.01       # fraction of equity risked on a single trade
+  daily_risk_budget: 0.02        # total book risk to stops per day (2% = $2k on $100k)
+  max_exposure: 0.80             # max aggregate gross exposure
+  max_leverage: 1.25             # hard cap on account leverage
+  max_single_position: 0.35      # raised: 2% stop -> tighter risk lets lot grow to 0.35
+  max_concurrent: 5              # max simultaneously open positions
+  max_daily_trades: 20           # max new trades opened per day
+  daily_dd_reduce: 0.02          # daily drawdown that triggers size reduction
+  daily_dd_halt: 0.03            # daily drawdown that halts trading
+  weekly_dd_reduce: 0.05         # weekly drawdown that triggers size reduction
+  weekly_dd_halt: 0.07           # weekly drawdown that halts trading
+  max_dd_from_peak: 0.10         # max drawdown from equity peak before shutdown (writes lock)
+  # --- position-level sizing ---
+  min_position_usd: 100          # reject positions smaller than this notional
+  gap_multiplier: 3.0            # overnight positions assume 3x stop gap-through
+  overnight_gap_risk: 0.02       # max portfolio loss if a 3x gap hits (2%)
+  # --- correlation / sector ---
+  max_correlated_exposure: 0.30  # max capital in one sector / correlated cluster
+  correlation_window: 60         # rolling days for pairwise correlation
+  correlation_reduce: 0.70       # correlation above which size is halved
+  correlation_reject: 0.85       # correlation above which the trade is rejected
+  # --- leverage governors ---
+  default_leverage: 1.0          # baseline leverage
+  vol_reference: 0.07            # FX-major reference vol for vol-normalized notional
+  max_currency_exposure: 0.60    # max single-currency net exposure (x equity)
+  leverage_downgrade_clusters: 3 # 3+ correlated currency clusters force 1.0x
+  margin_level_floor: 5.0        # force 1.0x below 500% margin level
+  # --- order validation ---
+  max_spread_pct: 0.005          # reject if bid-ask spread exceeds 0.5%
+  duplicate_window_seconds: 60   # block same symbol+direction within N seconds
+  # --- lock file ---
+  halt_lock_file: trading_halted.lock  # manual-delete lock created on peak-DD halt
+
+# -----------------------------------------------------------------------------
+# backtest: walk-forward evaluation settings
+# -----------------------------------------------------------------------------
+backtest:
+  slippage_pct: 0.0005           # per-fill slippage assumption
+  initial_capital: 100000        # starting equity for simulations
+  train_window: 252              # in-sample bars per walk-forward fold
+  test_window: 126               # out-of-sample bars per fold
+  step_size: 126                 # bars to advance between folds
+  risk_free_rate: 0.045          # annualized risk-free rate for Sharpe, etc.
+
+# -----------------------------------------------------------------------------
+# monitoring: dashboard and alerting cadence
+# -----------------------------------------------------------------------------
+monitoring:
+  dashboard_refresh_seconds: 5   # terminal dashboard refresh interval
+  alert_rate_limit_minutes: 15   # min gap between repeated alerts of same type

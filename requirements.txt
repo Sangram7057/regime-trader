@@ -1,0 +1,25 @@
+# Regime detection
+hmmlearn
+
+# Broker / MetaQuotes (MetaTrader 5 terminal must be installed locally)
+MetaTrader5
+
+# Data & scientific stack
+pandas
+numpy
+scipy
+ta
+scikit-learn
+
+# Config & environment
+pyyaml
+python-dotenv
+
+# Networking & scheduling
+websocket-client
+schedule
+
+# Dashboards
+rich
+streamlit
+streamlit-autorefresh
